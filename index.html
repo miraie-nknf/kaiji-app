@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="おたより作成">
-  <link rel="manifest" href="manifest.json?v=2.1">
+  <link rel="manifest" href="manifest.json?v=2.6">
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -19,7 +19,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   
   <!-- カスタムスタイル (キャッシュ対策バージョン付与) -->
-  <link rel="stylesheet" href="css/style.css?v=2.5">
+  <link rel="stylesheet" href="css/style.css?v=2.6">
   
   <script>
     tailwind.config = {
@@ -186,6 +186,43 @@
     </div>
   </div>
 
+  <!-- ==============================================
+       印刷準備完了モーダル (iPad ホーム画面アプリ / AirPrint対応)
+       ============================================== -->
+  <div id="print-ready-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-1.5">
+          <span>🖨️ 印刷の準備ができました</span>
+        </h3>
+        <button id="btn-close-print-modal" class="text-slate-400 hover:text-slate-600 p-1 text-xl leading-none font-bold">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        下のボタンを押してメニューが開いたら、一覧にある<strong class="text-emerald-700">「プリント」</strong>をタップして印刷してください。（A4サイズ1枚にぴったり収まります）
+      </p>
+      <div class="flex flex-col gap-2.5 pt-1">
+        <button id="btn-trigger-airprint-share" class="touch-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-4 rounded-xl shadow-md flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+          </svg>
+          <span>プリントメニューを開く（AirPrint）</span>
+        </button>
+        <button id="btn-trigger-pdf-download-fallback" class="touch-btn w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5">
+          <span>📥 PDFとしてファイルに保存する</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 印刷フォールバック案内トースト (通常Safariで印刷がブロックされた場合の逃げ道) -->
+  <div id="print-fallback-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-slate-800/95 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 max-w-[92vw] hidden no-print">
+    <span class="text-xs sm:text-sm font-medium">印刷画面が開かない場合：</span>
+    <button id="btn-toast-print-pdf" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">
+      🖨️ 別の方法で印刷
+    </button>
+    <button id="btn-close-print-toast" class="text-slate-400 hover:text-white text-sm font-bold px-1">✕</button>
+  </div>
+
   <!-- ローディングオーバーレイ -->
   <div id="loading-overlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center hidden">
     <div class="bg-white px-6 py-5 rounded-2xl shadow-xl flex items-center gap-3">
@@ -195,10 +232,10 @@
   </div>
 
   <!-- スクリプト群 (キャッシュ対策バージョン付与) -->
-  <script src="js/illustrations.js?v=2.5"></script>
-  <script src="js/layoutEngine.js?v=2.5"></script>
-  <script src="js/storage.js?v=2.5"></script>
-  <script src="js/pdfExporter.js?v=2.5"></script>
-  <script src="js/app.js?v=2.5"></script>
+  <script src="js/illustrations.js?v=2.6"></script>
+  <script src="js/layoutEngine.js?v=2.6"></script>
+  <script src="js/storage.js?v=2.6"></script>
+  <script src="js/pdfExporter.js?v=2.6"></script>
+  <script src="js/app.js?v=2.6"></script>
 </body>
 </html>

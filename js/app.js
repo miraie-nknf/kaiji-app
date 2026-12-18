@@ -19,11 +19,25 @@ class DaycareReportApp {
     this.initElements();
     this.initEventListeners();
     this.initModalListeners();
+    PdfExporter.initUI();
     
     // IndexedDBから前回保存されたデータを復元
     await this.restoreSavedState();
     
     this.render();
+
+    // Webフォント読み込み完了後にコメントの文字サイズを再調整（ズレ防止）
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        const commentEl = this.getCommentTextElement();
+        if (commentEl) this.adjustCommentFontSize(commentEl);
+      });
+    }
+  }
+
+  // A4プレビュー上のコメントテキスト要素を取得
+  getCommentTextElement() {
+    return document.querySelector('.comment-box .comment-text');
   }
 
   // 日付フォーマット: △月×日(曜日)
@@ -172,22 +186,23 @@ class DaycareReportApp {
       }
     });
 
-    // 印刷 (AirPrint) - 画面の再読み込みやデータ消失を防止
+    // 印刷 (AirPrint / ホーム画面アプリ対応) - 画面の再読み込みやデータ消失を防止
     this.btnPrint?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const a4Textarea = document.querySelector('.comment-box textarea');
-      if (a4Textarea) this.adjustCommentFontSize(a4Textarea);
+      const commentEl = this.getCommentTextElement();
+      if (commentEl) this.adjustCommentFontSize(commentEl);
       this.autoSave();
-      PdfExporter.printA4();
+      const filename = `${this.getTitleText()}_${this.state.dateString}.pdf`;
+      PdfExporter.printA4('a4-sheet', filename);
     });
 
     // PDFダウンロード
     this.btnDownloadPdf?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const a4Textarea = document.querySelector('.comment-box textarea');
-      if (a4Textarea) this.adjustCommentFontSize(a4Textarea);
+      const commentEl = this.getCommentTextElement();
+      if (commentEl) this.adjustCommentFontSize(commentEl);
       this.autoSave();
       const filename = `${this.getTitleText()}_${this.state.dateString}.pdf`;
       PdfExporter.downloadPdf('a4-sheet', filename);
@@ -195,21 +210,25 @@ class DaycareReportApp {
 
     // 画面リサイズや向き変更（iPad横向き/縦向き）時にコメント枠サイズに合わせて再調整
     window.addEventListener('resize', () => {
-      const a4Textarea = document.querySelector('.comment-box textarea');
-      if (a4Textarea) this.adjustCommentFontSize(a4Textarea);
+      const commentEl = this.getCommentTextElement();
+      if (commentEl) this.adjustCommentFontSize(commentEl);
     });
 
-    // 印刷直前の自動フィッティング
+    // 印刷直前・直後の自動フィッティング
     window.addEventListener('beforeprint', () => {
-      const a4Textarea = document.querySelector('.comment-box textarea');
-      if (a4Textarea) this.adjustCommentFontSize(a4Textarea);
+      const commentEl = this.getCommentTextElement();
+      if (commentEl) this.adjustCommentFontSize(commentEl);
+    });
+    window.addEventListener('afterprint', () => {
+      const commentEl = this.getCommentTextElement();
+      if (commentEl) this.adjustCommentFontSize(commentEl);
     });
 
     // コンテナのリサイズ監視
     if (window.ResizeObserver && this.a4PageContainer) {
       const resizeObserver = new ResizeObserver(() => {
-        const a4Textarea = document.querySelector('.comment-box textarea');
-        if (a4Textarea) this.adjustCommentFontSize(a4Textarea);
+        const commentEl = this.getCommentTextElement();
+        if (commentEl) this.adjustCommentFontSize(commentEl);
       });
       resizeObserver.observe(this.a4PageContainer);
     }
@@ -265,11 +284,11 @@ class DaycareReportApp {
     this.state.comment = this.modalTextarea.value;
     this.commentModal.classList.add('hidden');
     
-    // A4プレビュー上のテキストエリアを更新
-    const a4Textarea = document.querySelector('.comment-box textarea');
-    if (a4Textarea) {
-      a4Textarea.value = this.state.comment;
-      this.adjustCommentFontSize(a4Textarea);
+    // A4プレビュー上のコメントテキストを更新
+    const commentEl = this.getCommentTextElement();
+    if (commentEl) {
+      commentEl.textContent = this.state.comment;
+      this.adjustCommentFontSize(commentEl);
     }
     this.autoSave();
   }
@@ -721,49 +740,43 @@ class DaycareReportApp {
 
     // ドット装飾ヘッダー
     const dotHeader = document.createElement('div');
+    dotHeader.style.flexShrink = '0';
     dotHeader.innerHTML = Illustrations.dotDecoration;
     box.appendChild(dotHeader);
 
-    // テキストエリア
-    const textarea = document.createElement('textarea');
-    textarea.placeholder = '';
-    textarea.value = this.state.comment;
-
-    // 文字入力時の処理 & フォントサイズ自動調整 & 自動保存
-    textarea.addEventListener('input', (e) => {
-      this.state.comment = e.target.value;
-      this.adjustCommentFontSize(textarea);
-      this.autoSave();
-    });
+    // コメント表示用div（html2canvasでのtextarea1行切れバグを完全防止＆全ブラウザで正確な高さ計測）
+    const commentTextEl = document.createElement('div');
+    commentTextEl.className = 'comment-text';
+    commentTextEl.textContent = this.state.comment;
 
     // タップ時に快適な入力モーダルを開く（iPad PWAで確実にキーボードを出す）
-    box.addEventListener('click', (e) => {
+    box.addEventListener('click', () => {
       this.openCommentModal();
     });
 
-    // 編集誘導バッジ（印刷時は非表示）
+    // 編集誘導バッジ（印刷・PDF出力時は非表示）
     const editBadge = document.createElement('div');
     editBadge.className = 'no-print absolute bottom-1 right-1 bg-orange-100 hover:bg-orange-200 text-orange-700 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm opacity-80 group-hover:opacity-100 transition';
     editBadge.innerHTML = '✏️ 入力';
     box.appendChild(editBadge);
 
-    box.appendChild(textarea);
+    box.appendChild(commentTextEl);
 
-    setTimeout(() => this.adjustCommentFontSize(textarea), 10);
-    setTimeout(() => this.adjustCommentFontSize(textarea), 100);
+    setTimeout(() => this.adjustCommentFontSize(commentTextEl), 10);
+    setTimeout(() => this.adjustCommentFontSize(commentTextEl), 120);
 
     return box;
   }
 
   // 枠の大きさ（上の写真の底辺・左の写真の右辺に揃った枠）を変えずに、
   // 文字数や改行に応じて枠内に100%収まるようフォントサイズを動的に自動可変
-  adjustCommentFontSize(textarea) {
-    if (!textarea) return;
-    const text = textarea.value;
+  adjustCommentFontSize(commentEl) {
+    if (!commentEl) return;
+    const text = commentEl.textContent || '';
 
     // まだDOM描画されておらず高さが取れない場合は少し待って再試行
-    if (textarea.clientHeight <= 0) {
-      setTimeout(() => this.adjustCommentFontSize(textarea), 50);
+    if (commentEl.clientHeight <= 0 || commentEl.clientWidth <= 0) {
+      setTimeout(() => this.adjustCommentFontSize(commentEl), 50);
       return;
     }
 
@@ -774,13 +787,13 @@ class DaycareReportApp {
 
     // 文章が空の場合は標準の大きめで読みやすいサイズを設定
     if (!text || text.trim() === '') {
-      textarea.style.fontSize = `${Math.min(26, Math.max(15, 3.1 * cqi))}px`;
+      commentEl.style.fontSize = `${Math.min(26, Math.max(15, 3.1 * cqi))}px`;
       return;
     }
 
     // 探索するフォントサイズの上限（文字数が少ないときは大きく）と下限
     let maxPt = Math.min(26, Math.max(16, 3.2 * cqi));
-    let minPt = Math.max(6, 0.85 * cqi);
+    let minPt = Math.max(6, 0.8 * cqi);
 
     // 文字数に応じた上限の初期絞り込み（無駄な探索を減らし安定化）
     const len = text.length;
@@ -792,18 +805,18 @@ class DaycareReportApp {
       maxPt = Math.min(maxPt, 2.6 * cqi);
     }
 
-    // 二分探索（バイナリサーチ）で「枠の高さ（clientHeight）を突き抜けない最大のフォントサイズ」を高速特定
+    // 二分探索（バイナリサーチ）で「枠の高さ・幅を突き抜けない最大のフォントサイズ」を高速特定
     let low = minPt;
     let high = maxPt;
     let bestSize = minPt;
 
-    // 8回の反復で0.1px以下の高精度で収束
-    for (let i = 0; i < 8; i++) {
+    // 10回の反復で0.05px以下の高精度で収束
+    for (let i = 0; i < 10; i++) {
       const mid = (low + high) / 2;
-      textarea.style.fontSize = `${mid}px`;
+      commentEl.style.fontSize = `${mid}px`;
 
-      // scrollHeight が clientHeight 以下ならテキストは枠内に完全に収まっている
-      if (textarea.scrollHeight <= textarea.clientHeight) {
+      // scrollHeight / scrollWidth が clientHeight / clientWidth 以下なら枠内に完全に収まっている
+      if (commentEl.scrollHeight <= commentEl.clientHeight && commentEl.scrollWidth <= commentEl.clientWidth) {
         bestSize = mid;
         low = mid; // まだフォントを大きくできる
       } else {
@@ -811,9 +824,9 @@ class DaycareReportApp {
       }
     }
 
-    // 確定サイズを適用（サブピクセルのレンダリング誤差を防止するため0.2px安全マージン）
-    const finalSize = Math.max(minPt, bestSize - 0.2);
-    textarea.style.fontSize = `${finalSize}px`;
+    // 確定サイズを適用（PDF化・サブピクセル丸め誤差での最終行切れを防ぐため安全マージンを確保）
+    const finalSize = Math.max(minPt, bestSize * 0.96);
+    commentEl.style.fontSize = `${finalSize}px`;
   }
 
   // 全体再描画
