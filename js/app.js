@@ -287,7 +287,12 @@ class DaycareReportApp {
     // A4プレビュー上のコメントテキストを更新
     const commentEl = this.getCommentTextElement();
     if (commentEl) {
-      commentEl.textContent = this.state.comment;
+      const innerEl = commentEl.querySelector('.comment-text-inner');
+      if (innerEl) {
+        innerEl.textContent = this.state.comment;
+      } else {
+        commentEl.textContent = this.state.comment;
+      }
       this.adjustCommentFontSize(commentEl);
     }
     this.autoSave();
@@ -746,10 +751,14 @@ class DaycareReportApp {
     dotHeader.innerHTML = Illustrations.dotDecoration;
     box.appendChild(dotHeader);
 
-    // コメント表示用div（html2canvasでのtextarea1行切れバグを完全防止＆全ブラウザで正確な高さ計測）
+    // コメント表示用div（内側ラッパーで実高さを正確に計測し、枠内最大サイズとはみ出し防止を両立）
     const commentTextEl = document.createElement('div');
     commentTextEl.className = 'comment-text';
-    commentTextEl.textContent = this.state.comment;
+
+    const commentTextInner = document.createElement('div');
+    commentTextInner.className = 'comment-text-inner';
+    commentTextInner.textContent = this.state.comment;
+    commentTextEl.appendChild(commentTextInner);
 
     // タップ時に快適な入力モーダルを開く（iPad PWAで確実にキーボードを出す）
     box.addEventListener('click', () => {
@@ -771,10 +780,11 @@ class DaycareReportApp {
   }
 
   // 枠の大きさ（上の写真の底辺・左の写真の右辺に揃った枠）を変えずに、
-  // 文字数や改行に応じて枠内に100%収まるようフォントサイズを動的に自動可変
+  // 枠内でできる限り大きく・かつ絶対に切れない/はみ出ない最大フォントサイズを自動算出
   adjustCommentFontSize(commentEl) {
     if (!commentEl) return;
-    const text = commentEl.textContent || '';
+    const innerEl = commentEl.querySelector('.comment-text-inner') || commentEl;
+    const text = innerEl.textContent || '';
 
     // まだDOM描画されておらず高さが取れない場合は少し待って再試行
     if (commentEl.clientHeight <= 0 || commentEl.clientWidth <= 0) {
@@ -789,47 +799,46 @@ class DaycareReportApp {
 
     // 文章が空の場合は標準の大きめで読みやすいサイズを設定
     if (!text || text.trim() === '') {
-      commentEl.style.fontSize = `${Math.min(26, Math.max(15, 3.1 * cqi))}px`;
+      commentEl.style.fontSize = `${Math.min(28, Math.max(16, 3.2 * cqi))}px`;
       return;
     }
 
-    // 探索するフォントサイズの上限（文字数が少ないときは大きく）と下限
-    let maxPt = Math.min(26, Math.max(16, 3.2 * cqi));
-    let minPt = Math.max(6, 0.8 * cqi);
+    // 探索するフォントサイズの上限（枠が大きければしっかり大きく）と下限
+    const maxPt = Math.min(28, Math.max(18, 3.5 * cqi));
+    const minPt = Math.max(6, 0.75 * cqi);
 
-    // 文字数に応じた上限の初期絞り込み（無駄な探索を減らし安定化）
-    const len = text.length;
-    if (len > 350) {
-      maxPt = Math.min(maxPt, 1.8 * cqi);
-    } else if (len > 250) {
-      maxPt = Math.min(maxPt, 2.2 * cqi);
-    } else if (len > 150) {
-      maxPt = Math.min(maxPt, 2.6 * cqi);
-    }
+    // 利用可能な実高さ（paddingと下部安全バッファ4pxを差し引いた厳密な収容高さ）
+    const cs = window.getComputedStyle(commentEl);
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const availableHeight = Math.max(12, commentEl.clientHeight - padY - 4);
 
-    // 二分探索（バイナリサーチ）で「枠の高さ・幅を突き抜けない最大のフォントサイズ」を高速特定
+    // 二分探索（12回反復・精度0.01px）で内側ラッパーの実高さが枠に収まる最大サイズを正確に特定
     let low = minPt;
     let high = maxPt;
     let bestSize = minPt;
 
-    // 10回の反復で0.05px以下の高精度で収束（下部4pxの安全バッファを確保してPDFでの最終行切れを完全防止）
-    const safeHeight = Math.max(10, commentEl.clientHeight - 4);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const mid = (low + high) / 2;
       commentEl.style.fontSize = `${mid}px`;
 
-      // scrollHeight / scrollWidth が安全枠以下なら枠内に完全に収まっている
-      if (commentEl.scrollHeight <= safeHeight && commentEl.scrollWidth <= commentEl.clientWidth) {
+      const contentHeight = innerEl.getBoundingClientRect().height;
+      if (contentHeight <= availableHeight) {
         bestSize = mid;
-        low = mid; // まだフォントを大きくできる
+        low = mid; // まだ大きくできる
       } else {
         high = mid; // 枠からはみ出しているので小さくする
       }
     }
 
-    // 確定サイズを適用（PDF化・サブピクセル丸め誤差での最終行切れを防ぐため安全マージンを確保）
-    const finalSize = Math.max(minPt, bestSize * 0.95);
+    // 確定サイズを適用（PDF化時のCanvas文字幅差による1行繰り上がり・最終行切れを防ぐため3%の安全余白）
+    let finalSize = Math.max(minPt, bestSize * 0.97);
     commentEl.style.fontSize = `${finalSize}px`;
+
+    // 万が一の丸め誤差チェック（収容高さを超えていれば微調整）
+    if (innerEl.getBoundingClientRect().height > availableHeight) {
+      finalSize = Math.max(minPt, finalSize * 0.95);
+      commentEl.style.fontSize = `${finalSize}px`;
+    }
   }
 
   // 全体再描画

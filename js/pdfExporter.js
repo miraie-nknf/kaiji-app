@@ -238,7 +238,8 @@ const PdfExporter = {
       { sel: '.a4-grid-content', props: ['gap', 'width', 'height'] },
       { sel: '.photo-slot', props: ['borderRadius'] },
       { sel: '.comment-box', props: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderRadius', 'borderWidth'] },
-      { sel: '.comment-text', props: ['fontSize', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'width'] }
+      { sel: '.comment-text', props: ['fontSize', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'width'] },
+      { sel: '.comment-text-inner', props: ['fontSize', 'lineHeight', 'width'] }
     ];
 
     styleSelectors.forEach(({ sel, props }) => {
@@ -268,13 +269,17 @@ const PdfExporter = {
 
     // 3. コメントテキストが複数行で一切途切れないようスタイルを明示固定
     clonedRoot.querySelectorAll('.comment-text').forEach((el) => {
+      el.style.overflow = 'hidden';
+      el.style.flex = '1';
+      el.style.minHeight = '0';
+      el.style.display = 'block';
+    });
+    clonedRoot.querySelectorAll('.comment-text-inner').forEach((el) => {
       el.style.whiteSpace = 'pre-wrap';
       el.style.overflowWrap = 'anywhere';
       el.style.wordBreak = 'break-word';
-      el.style.overflow = 'visible';
-      el.style.flex = '1';
-      el.style.minHeight = '0';
       el.style.height = 'auto';
+      el.style.overflow = 'visible';
       el.style.display = 'block';
     });
 
