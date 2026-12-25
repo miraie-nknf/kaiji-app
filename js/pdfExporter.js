@@ -238,7 +238,7 @@ const PdfExporter = {
       { sel: '.a4-grid-content', props: ['gap', 'width', 'height'] },
       { sel: '.photo-slot', props: ['borderRadius'] },
       { sel: '.comment-box', props: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderRadius', 'borderWidth'] },
-      { sel: '.comment-text', props: ['fontSize', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'width', 'height'] }
+      { sel: '.comment-text', props: ['fontSize', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'width'] }
     ];
 
     styleSelectors.forEach(({ sel, props }) => {
@@ -261,12 +261,20 @@ const PdfExporter = {
       el.style.display = 'none';
     });
 
+    // 2.5. タイトル・吹き出しの文字上下切れを完全防止
+    clonedRoot.querySelectorAll('.report-title-text, .speech-bubble').forEach((el) => {
+      el.style.overflow = 'visible';
+    });
+
     // 3. コメントテキストが複数行で一切途切れないようスタイルを明示固定
     clonedRoot.querySelectorAll('.comment-text').forEach((el) => {
       el.style.whiteSpace = 'pre-wrap';
       el.style.overflowWrap = 'anywhere';
       el.style.wordBreak = 'break-word';
-      el.style.overflow = 'hidden';
+      el.style.overflow = 'visible';
+      el.style.flex = '1';
+      el.style.minHeight = '0';
+      el.style.height = 'auto';
       el.style.display = 'block';
     });
 
@@ -342,7 +350,13 @@ const PdfExporter = {
         logging: false,
         scrollX: 0,
         scrollY: 0,
+        windowWidth: document.documentElement.offsetWidth,
         onclone: (clonedDoc) => {
+          // Tailwind Preflight の img { display: block } によるテキスト下ズレをクローン側でも完全防止
+          const fixStyle = clonedDoc.createElement('style');
+          fixStyle.textContent = 'img { display: inline-block !important; }';
+          clonedDoc.head.appendChild(fixStyle);
+
           const clonedSheet = clonedDoc.getElementById(elementId);
           if (clonedSheet) {
             this.applyComputedStylesForCapture(element, clonedSheet);

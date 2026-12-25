@@ -495,12 +495,14 @@ class DaycareReportApp {
     const title = this.getTitleText();
     const date = this.state.dateString;
     const imageHtml = Illustrations.getImageHtml(this.state.className);
+    // 長いクラス名（ぱんだ・きりん・ぞうぐみ等）でも吹き出し内に収まるよう調整
+    const extraTitleStyle = title.length > 15 ? 'font-size: clamp(12px, 3.2cqi, 26px);' : '';
 
     return `
       <div class="header-form2">
         <!-- 左側：吹き出しタイトル -->
         <div class="speech-bubble flex-1 flex items-center justify-center mr-1.5 sm:mr-3 min-w-0">
-          <h1 class="report-title-text font-black text-slate-800 tracking-wide text-center select-none truncate">
+          <h1 class="report-title-text font-black text-slate-800 tracking-wide text-center select-none whitespace-nowrap overflow-visible" style="${extraTitleStyle}">
             ${title}
           </h1>
           <div class="speech-tail"></div>
@@ -810,13 +812,14 @@ class DaycareReportApp {
     let high = maxPt;
     let bestSize = minPt;
 
-    // 10回の反復で0.05px以下の高精度で収束
+    // 10回の反復で0.05px以下の高精度で収束（下部4pxの安全バッファを確保してPDFでの最終行切れを完全防止）
+    const safeHeight = Math.max(10, commentEl.clientHeight - 4);
     for (let i = 0; i < 10; i++) {
       const mid = (low + high) / 2;
       commentEl.style.fontSize = `${mid}px`;
 
-      // scrollHeight / scrollWidth が clientHeight / clientWidth 以下なら枠内に完全に収まっている
-      if (commentEl.scrollHeight <= commentEl.clientHeight && commentEl.scrollWidth <= commentEl.clientWidth) {
+      // scrollHeight / scrollWidth が安全枠以下なら枠内に完全に収まっている
+      if (commentEl.scrollHeight <= safeHeight && commentEl.scrollWidth <= commentEl.clientWidth) {
         bestSize = mid;
         low = mid; // まだフォントを大きくできる
       } else {
@@ -825,7 +828,7 @@ class DaycareReportApp {
     }
 
     // 確定サイズを適用（PDF化・サブピクセル丸め誤差での最終行切れを防ぐため安全マージンを確保）
-    const finalSize = Math.max(minPt, bestSize * 0.96);
+    const finalSize = Math.max(minPt, bestSize * 0.95);
     commentEl.style.fontSize = `${finalSize}px`;
   }
 
